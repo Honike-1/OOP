@@ -9,12 +9,12 @@
 
 static Shape* CreateShape(int type) {
     switch (type) {
-        case IDM_POINT:     return new Point();
-        case IDM_LINE:      return new Line();
+        case IDM_POINT: return new Point();
+        case IDM_LINE: return new Line();
         case IDM_RECTANGLE: return new Rect();
-        case IDM_ELLIPSE:   return new Ell();
-        case IDM_DOTSLINE:    return new DotsLine();
-        case IDM_CUBE:      return new Cube();
+        case IDM_ELLIPSE: return new Ell();
+        case IDM_DOTSLINE: return new DotsLine();
+        case IDM_CUBE: return new Cube();
     }
     return nullptr;
 }
