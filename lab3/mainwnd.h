@@ -2,11 +2,13 @@
 
 #include <windows.h>
 #include "shapes/shape.h"
+#include "toolbar.h"
 
 class MainWnd {
     private:
         static const int N = 107;
         HWND hwnd;
+        Toolbar toolbar;
         Shape* pcshape[N];
         int shapeCount;
         Shape* currentShape;
@@ -19,6 +21,8 @@ class MainWnd {
 
         void OnCreate();
         void OnCommand(WPARAM wParam);
+        void OnNotify(LPARAM lParam);
+        void OnSize();
         void OnLButtonDown(LPARAM lParam);
         void OnMouseMove(LPARAM lParam);
         void OnLButtonUp();

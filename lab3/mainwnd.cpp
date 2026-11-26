@@ -95,6 +95,8 @@ LRESULT MainWnd::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_CREATE: OnCreate(); return 0;
         case WM_COMMAND: OnCommand(wParam); return 0;
+        case WM_NOTIFY: OnNotify(lParam); return 0;
+        case WM_SIZE: OnSize(); return 0;
         case WM_LBUTTONDOWN: OnLButtonDown(lParam); return 0;
         case WM_MOUSEMOVE: OnMouseMove(lParam); return 0;
         case WM_LBUTTONUP: OnLButtonUp(); return 0;
@@ -105,13 +107,23 @@ LRESULT MainWnd::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
 }
 
 void MainWnd::OnCreate() {
+    toolbar.Create(hwnd);
     UpdateTitle();
+}
+
+void MainWnd::OnSize() {
+    toolbar.OnSize();
+}
+
+void MainWnd::OnNotify(LPARAM lParam) {
+    toolbar.OnNotify(lParam);
 }
 
 void MainWnd::OnCommand(WPARAM wParam) {
     int id = LOWORD(wParam);
     if (id >= IDM_POINT && id <= IDM_ELLIPSE && !isDrawing) {
         currentType = id;
+        toolbar.Check(id);
         UpdateTitle();
     }
 }
