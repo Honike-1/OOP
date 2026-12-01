@@ -11,6 +11,9 @@ HPEN Shape::CreateShapePen(COLORREF color) const {
     if (rubber) {
         return CreatePen(PS_DASH, 1, RGB(0, 0, 0));
     }
+    if (selected) {
+        return CreatePen(PS_SOLID, 3, RGB(255, 0, 0));
+    }
     return CreatePen(PS_SOLID, 1, color);
 }
 

@@ -12,3 +12,4 @@
 #define IDM_CUBE            1006
 #define IDM_TABLE           1100
 #define IDM_SAVE            1101
+#define IDM_OPEN            1102

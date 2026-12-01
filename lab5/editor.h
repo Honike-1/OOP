@@ -8,7 +8,7 @@
 class MyEditor {
     private:
         static MyEditor* instance;
-    
+
         static const int N = 107;
         Shape* pcshape[N];
         int shapeCount;
@@ -16,6 +16,7 @@ class MyEditor {
         int currentType;
         bool isDrawing;
         long startX, startY;
+        int selectedIndex;
 
         MyEditor();
         ~MyEditor();
@@ -39,5 +40,11 @@ class MyEditor {
         void SetOnShapeAdded(std::function<void(const Shape&)> cb) { onShapeAdded = cb; }
         int  Count() const { return shapeCount; }
         const Shape* At(int i) const { return pcshape[i]; }
+
+        void Select(int index);
+        int  Selected() const { return selectedIndex; }
+        bool Remove(int index);
+        void Clear();
         bool SaveToFile(const wchar_t* path) const;
+        bool LoadFromFile(const wchar_t* path);
 };

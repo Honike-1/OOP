@@ -30,6 +30,9 @@ class MainWnd {
         void AddToTable(const Shape& s);
         void FillTable();
         void OnSave();
+        void OnOpen();
+        void OnTableSelect(int index);
+        void OnTableDelete(int index);
     public:
         MainWnd();
         ~MainWnd();

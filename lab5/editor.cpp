@@ -1,6 +1,9 @@
 #include "editor.h"
 #include <new>
 #include <fstream>
+#include <sstream>
+#include <vector>
+#include <string>
 #include "resource.h"
 #include "shapes/point.h"
 #include "shapes/line.h"
@@ -9,14 +12,35 @@
 #include "shapes/dotsline.h"
 #include "shapes/cube.h"
 
+namespace {
+    struct ShapeFactory {
+        int id;
+        Shape* (*create)();
+    };
+
+    const ShapeFactory kFactories[] = {
+        { IDM_POINT,     []() -> Shape* { return new Point(); } },
+        { IDM_LINE,      []() -> Shape* { return new Line(); } },
+        { IDM_RECTANGLE, []() -> Shape* { return new Rect(); } },
+        { IDM_ELLIPSE,   []() -> Shape* { return new Ell(); } },
+        { IDM_DOTSLINE,  []() -> Shape* { return new DotsLine(); } },
+        { IDM_CUBE,      []() -> Shape* { return new Cube(); } },
+    };
+    const int kFactoryCount = sizeof(kFactories) / sizeof(kFactories[0]);
+}
+
 static Shape* CreateShape(int type) {
-    switch (type) {
-        case IDM_POINT:     return new Point();
-        case IDM_LINE:      return new Line();
-        case IDM_RECTANGLE: return new Rect();
-        case IDM_ELLIPSE:   return new Ell();
-        case IDM_DOTSLINE:    return new DotsLine();
-        case IDM_CUBE:      return new Cube();
+    for (int i = 0; i < kFactoryCount; ++i) {
+        if (kFactories[i].id == type) return kFactories[i].create();
+    }
+    return nullptr;
+}
+
+static Shape* CreateShapeByName(const std::wstring& name) {
+    for (int i = 0; i < kFactoryCount; ++i) {
+        Shape* s = kFactories[i].create();
+        if (name == s->Name()) return s;
+        delete s;
     }
     return nullptr;
 }
@@ -37,7 +61,7 @@ void MyEditor::DestroyInstance() {
 
 MyEditor::MyEditor()
     : shapeCount(0), currentShape(nullptr),
-      currentType(0), isDrawing(false), startX(0), startY(0) {
+      currentType(0), isDrawing(false), startX(0), startY(0), selectedIndex(-1) {
     for (int i = 0; i < N; ++i) {
         pcshape[i] = nullptr;
     }
@@ -105,8 +129,6 @@ void MyEditor::OnLButtonUp(HWND hwnd) {
     if (onShapeAdded) {
         onShapeAdded(*pcshape[shapeCount - 1]);
     }
-    
-    currentShape = nullptr;
 }
 
 void MyEditor::OnPaint(HDC hdc) {
@@ -115,12 +137,56 @@ void MyEditor::OnPaint(HDC hdc) {
     }
 }
 
+void MyEditor::Select(int index) {
+    if (index < 0 || index >= shapeCount) index = -1;
+
+    if (selectedIndex >= 0 && selectedIndex < shapeCount) {
+        pcshape[selectedIndex]->SetSelected(false);
+    }
+    selectedIndex = index;
+    if (selectedIndex >= 0) {
+        pcshape[selectedIndex]->SetSelected(true);
+    }
+}
+
+bool MyEditor::Remove(int index) {
+    if (isDrawing || index < 0 || index >= shapeCount) return false;
+
+    if (selectedIndex == index) selectedIndex = -1;
+    else if (selectedIndex > index) --selectedIndex;
+
+    delete pcshape[index];
+    for (int i = index; i < shapeCount - 1; ++i) {
+        pcshape[i] = pcshape[i + 1];
+    }
+    pcshape[--shapeCount] = nullptr;
+    return true;
+}
+
+void MyEditor::Clear() {
+    for (int i = 0; i < shapeCount; ++i) {
+        delete pcshape[i];
+        pcshape[i] = nullptr;
+    }
+    shapeCount = 0;
+    selectedIndex = -1;
+}
+
 static std::string ToUtf8(const wchar_t* ws) {
     int n = WideCharToMultiByte(CP_UTF8, 0, ws, -1, nullptr, 0, nullptr, nullptr);
     if (n <= 1) return std::string();
     std::string s(n - 1, '\0');
     WideCharToMultiByte(CP_UTF8, 0, ws, -1, &s[0], n, nullptr, nullptr);
     return s;
+}
+
+static std::wstring FromUtf8(const std::string& s) {
+    if (s.empty()) return std::wstring();
+    int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), nullptr, 0);
+    if (n <= 0) return std::wstring();
+    std::wstring w(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), &w[0], n);
+    return w;
 }
 
 bool MyEditor::SaveToFile(const wchar_t* path) const {
@@ -134,4 +200,48 @@ bool MyEditor::SaveToFile(const wchar_t* path) const {
           << x1 << ' ' << y1 << ' ' << x2 << ' ' << y2 << '\n';
     }
     return f.good();
+}
+
+bool MyEditor::LoadFromFile(const wchar_t* path) {
+    if (isDrawing) return false;
+
+    std::ifstream f(path);
+    if (!f) return false;
+
+    std::vector<Shape*> loaded;
+    std::string line;
+    bool first = true;
+
+    while ((int)loaded.size() < N && std::getline(f, line)) {
+        if (first) {
+            first = false;
+            if (line.size() >= 3 && (unsigned char)line[0] == 0xEF &&
+                (unsigned char)line[1] == 0xBB && (unsigned char)line[2] == 0xBF) {
+                line.erase(0, 3);
+            }
+        }
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty()) continue;
+
+        size_t pos = line.find(';');
+        if (pos == std::string::npos) continue;
+
+        std::istringstream in(line.substr(pos + 1));
+        long x1, y1, x2, y2;
+        if (!(in >> x1 >> y1 >> x2 >> y2)) continue;
+
+        Shape* s = CreateShapeByName(FromUtf8(line.substr(0, pos)));
+        if (!s) continue;
+
+        s->Set(x1, y1, x2, y2);
+        loaded.push_back(s);
+    }
+
+    if (loaded.empty()) return false;
+
+    Clear();
+    for (size_t i = 0; i < loaded.size(); ++i) {
+        pcshape[shapeCount++] = loaded[i];
+    }
+    return true;
 }

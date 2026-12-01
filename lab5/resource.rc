@@ -11,6 +11,7 @@ IDM_MENU MENU
 BEGIN
     POPUP "Файл"
     BEGIN
+        MENUITEM        "Відкрити...", IDM_OPEN
         MENUITEM        "Зберегти...", IDM_SAVE
     END
     POPUP "Об'єкти"

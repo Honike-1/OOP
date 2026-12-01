@@ -94,6 +94,9 @@ bool MainWnd::OnCreate() {
 
     editor->SetOnShapeAdded([this](const Shape& s) { AddToTable(s); });
 
+    table.SetOnSelect([this](int i) { OnTableSelect(i); });
+    table.SetOnDelete([this](int i) { OnTableDelete(i); });
+
     if (!toolbar.Create(hwnd)) {
         editor->SetOnShapeAdded(nullptr);
         MyEditor::DestroyInstance();
@@ -123,6 +126,11 @@ void MainWnd::OnCommand(WPARAM wParam) {
 
     if (id == IDM_SAVE) {
         OnSave();
+        return;
+    }
+
+    if (id == IDM_OPEN) {
+        OnOpen();
         return;
     }
 
@@ -222,5 +230,47 @@ void MainWnd::OnSave() {
 
     if (!editor->SaveToFile(path)) {
         MessageBoxW(hwnd, L"Не вдалося записати файл.", L"Помилка", MB_OK | MB_ICONERROR);
+    }
+}
+
+void MainWnd::OnOpen() {
+    if (!editor) return;
+
+    wchar_t path[MAX_PATH] = L"";
+
+    OPENFILENAMEW ofn = { 0 };
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = hwnd;
+    ofn.lpstrFilter = L"Текстові файли (*.txt)\0*.txt\0Усі файли (*.*)\0*.*\0";
+    ofn.lpstrFile = path;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrDefExt = L"txt";
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
+
+    if (!GetOpenFileNameW(&ofn)) return;
+
+    if (!editor->LoadFromFile(path)) {
+        MessageBoxW(hwnd, L"Не вдалося завантажити файл або в ньому немає коректних об'єктів.",
+                    L"Помилка", MB_OK | MB_ICONERROR);
+        return;
+    }
+
+    if (table.IsOpen()) FillTable();
+    InvalidateRect(hwnd, NULL, TRUE);
+}
+
+void MainWnd::OnTableSelect(int index) {
+    if (!editor) return;
+
+    editor->Select(index);
+    InvalidateRect(hwnd, NULL, TRUE);
+}
+
+void MainWnd::OnTableDelete(int index) {
+    if (!editor) return;
+
+    if (editor->Remove(index)) {
+        FillTable();
+        InvalidateRect(hwnd, NULL, TRUE);
     }
 }

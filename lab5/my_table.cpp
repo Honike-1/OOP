@@ -21,7 +21,7 @@ namespace {
     const int kColCount = sizeof(kCols) / sizeof(kCols[0]);
 }
 
-MyTable::MyTable() : hwnd(nullptr), hList(nullptr) {}
+MyTable::MyTable() : hwnd(nullptr), hList(nullptr), suppress(false) {}
 
 MyTable::~MyTable() {
     Close();
@@ -65,11 +65,21 @@ void MyTable::Close() {
 }
 
 void MyTable::Clear() {
-    if (hList) SendMessageW(hList, LVM_DELETEALLITEMS, 0, 0);
+    if (!hList) return;
+    suppress = true;
+    SendMessageW(hList, LVM_DELETEALLITEMS, 0, 0);
+    suppress = false;
+}
+
+int MyTable::Selected() const {
+    if (!hList) return -1;
+    return (int)SendMessageW(hList, LVM_GETNEXTITEM, (WPARAM)-1, LVNI_SELECTED);
 }
 
 void MyTable::AddRow(const wchar_t* name, long x1, long y1, long x2, long y2) {
     if (!hList) return;
+
+    suppress = true;
 
     int idx = (int)SendMessageW(hList, LVM_GETITEMCOUNT, 0, 0);
 
@@ -100,6 +110,8 @@ void MyTable::AddRow(const wchar_t* name, long x1, long y1, long x2, long y2) {
         sub.pszText = const_cast<LPWSTR>(texts[c - 1]);
         SendMessageW(hList, LVM_SETITEMTEXTW, idx, (LPARAM)&sub);
     }
+
+    suppress = false;
 }
 
 LRESULT CALLBACK MyTable::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -132,12 +144,19 @@ LRESULT MyTable::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_SIZE:
             OnSize(LOWORD(lParam), HIWORD(lParam));
             return 0;
+        case WM_NOTIFY:
+            OnNotify((NMHDR*)lParam);
+            return 0;
+        case WM_DELETE_ROW:
+            if (onDelete) onDelete((int)wParam);
+            return 0;
         case WM_CLOSE:
             DestroyWindow(hwnd);
             return 0;
         case WM_DESTROY:
             hList = nullptr;
             hwnd = nullptr;
+            if (onSelect) onSelect(-1);
             return 0;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
@@ -164,4 +183,24 @@ void MyTable::OnCreate(HINSTANCE hInst) {
 
 void MyTable::OnSize(int w, int h) {
     if (hList) MoveWindow(hList, 0, 0, w, h, TRUE);
+}
+
+void MyTable::OnNotify(NMHDR* nm) {
+    if (!hList || nm->hwndFrom != hList) return;
+
+    if (nm->code == LVN_ITEMCHANGED) {
+        NMLISTVIEW* lv = (NMLISTVIEW*)nm;
+        if (suppress || !(lv->uChanged & LVIF_STATE)) return;
+
+        if ((lv->uOldState ^ lv->uNewState) & LVIS_SELECTED) {
+            if (onSelect) onSelect(Selected());
+        }
+    } else if (nm->code == LVN_KEYDOWN) {
+        NMLVKEYDOWN* kd = (NMLVKEYDOWN*)nm;
+        if (kd->wVKey == VK_DELETE) {
+            int sel = Selected();
+            // відкладаємо: таблиця буде перебудована поза обробником сповіщення
+            if (sel >= 0) PostMessageW(hwnd, WM_DELETE_ROW, (WPARAM)sel, 0);
+        }
+    }
 }
