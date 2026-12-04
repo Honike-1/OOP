@@ -1,0 +1,35 @@
+#include <windows.h>
+#include "resource.h"
+
+#pragma code_page(65001)
+
+LANGUAGE LANG_UKRAINIAN, SUBLANG_DEFAULT
+
+IDR_MAINFRAME MENU
+BEGIN
+    POPUP "&Файл"
+    BEGIN
+        MENUITEM "&Відкрити...\tCtrl+O",           IDM_FILE_OPEN
+        MENUITEM SEPARATOR
+        MENUITEM "&Вихід",                         IDM_FILE_EXIT
+    END
+    POPUP "&Вигляд"
+    BEGIN
+        MENUITEM "Показувати &зовнішні заголовки", IDM_VIEW_EXTERNAL, CHECKED
+    END
+    POPUP "&Довідка"
+    BEGIN
+        MENUITEM "&Про програму",                  IDM_HELP_ABOUT
+    END
+END
+
+IDR_MAINFRAME ACCELERATORS
+BEGIN
+    "O", IDM_FILE_OPEN, VIRTKEY, CONTROL
+END
+
+STRINGTABLE
+BEGIN
+    IDS_APP_TITLE     "Ієрархія #include файлів"
+    IDS_WINDOW_CLASS  "IncludeHierarchyWnd"
+END

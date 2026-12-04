@@ -1,3 +1,6 @@
 /.vs
 *.exe
 .vscode
+*.o
+calcAndGraphic/bin
+lab6/bin
