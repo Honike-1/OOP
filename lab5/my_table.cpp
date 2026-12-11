@@ -199,7 +199,6 @@ void MyTable::OnNotify(NMHDR* nm) {
         NMLVKEYDOWN* kd = (NMLVKEYDOWN*)nm;
         if (kd->wVKey == VK_DELETE) {
             int sel = Selected();
-            // відкладаємо: таблиця буде перебудована поза обробником сповіщення
             if (sel >= 0) PostMessageW(hwnd, WM_DELETE_ROW, (WPARAM)sel, 0);
         }
     }
